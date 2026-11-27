@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
-"""Simple Excel: voting table + bar chart with event names on the axis."""
+"""Voting Excel: place / event / votes table + bar chart with event names on axis."""
 from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.chart import BarChart, Reference
 from openpyxl.chart.label import DataLabelList
+from openpyxl.chart.series import SeriesLabel
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
 
 OUT = Path("/agent/repos/demo/Golosa_meropriyatiya.xlsx")
@@ -31,7 +32,6 @@ FILL_GREEN = PatternFill("solid", fgColor=GREEN)
 FILL_YELLOW = PatternFill("solid", fgColor=YELLOW)
 FILL_ORANGE = PatternFill("solid", fgColor=ORANGE)
 
-# Ranked main votes only — no who/comment columns
 MAIN = [
     (4, "CatMan Belarus"),
     (3, "ICTWEEK Uzbekistan"),
@@ -78,14 +78,6 @@ def main():
         cell.alignment = CENTER
         cell.border = THIN
 
-    # Chart source: full event name + votes (names stay on the axis)
-    ws["E4"] = "Мероприятие"
-    ws["F4"] = "Голосов"
-    ws["E4"].font = FONT_BOLD
-    ws["F4"].font = FONT_BOLD
-    ws["E4"].fill = FILL_TEAL
-    ws["F4"].fill = FILL_TEAL
-
     for i, (votes, name) in enumerate(MAIN, start=1):
         row = 4 + i
         ws.cell(row, 1, i).font = FONT_BOLD
@@ -98,12 +90,9 @@ def main():
         for c in range(1, 4):
             ws.cell(row, c).fill = fill
             ws.cell(row, c).border = THIN
-
-        ws.cell(row, 5, name).font = FONT
-        ws.cell(row, 6, votes).font = FONT
         ws.row_dimensions[row].height = 22
 
-    last_main = 4 + len(MAIN)
+    last_main = 4 + len(MAIN)  # 15
 
     note_row = last_main + 2
     ws.cell(
@@ -116,54 +105,43 @@ def main():
     ws.row_dimensions[note_row].height = 32
     ws.cell(note_row, 1).alignment = WRAP
 
-    legend_row = note_row + 2
-    ws.cell(legend_row, 1, "Как читать цвета").font = FONT_BOLD
-    for j, (text, fill) in enumerate(
-        [
-            ("4 голоса", FILL_GREEN),
-            ("3 голоса", FILL_TEAL),
-            ("2 голоса", FILL_YELLOW),
-            ("1 голос", FILL_ORANGE),
-        ],
-        start=1,
-    ):
-        r = legend_row + j
-        ws.cell(r, 1, text).font = FONT
-        for c in range(1, 3):
-            ws.cell(r, c).fill = fill
-            ws.cell(r, c).border = THIN
-
     ws.column_dimensions["A"].width = 10
-    ws.column_dimensions["B"].width = 42
+    ws.column_dimensions["B"].width = 44
     ws.column_dimensions["C"].width = 12
-    ws.column_dimensions["E"].width = 42
-    ws.column_dimensions["F"].width = 10
 
+    # Chart from the visible table: category = event name (col B), values = votes (col C)
     chart = BarChart()
     chart.type = "bar"
     chart.style = 10
     chart.title = "Голоса за мероприятия"
     chart.y_axis.title = None
-    chart.x_axis.title = "Голосов"
+    chart.x_axis.title = None
     chart.legend = None
 
-    data = Reference(ws, min_col=6, min_row=4, max_row=last_main)
-    cats = Reference(ws, min_col=5, min_row=5, max_row=last_main)
+    data = Reference(ws, min_col=3, min_row=4, max_row=last_main)
+    cats = Reference(ws, min_col=2, min_row=5, max_row=last_main)
     chart.add_data(data, titles_from_data=True)
     chart.set_categories(cats)
     chart.shape = 4
-    chart.width = 18
-    chart.height = 12
+    chart.width = 20
+    chart.height = 14
+
+    # Only the number on the bar; event names stay on the category axis
     chart.dataLabels = DataLabelList()
     chart.dataLabels.showVal = True
     chart.dataLabels.showCatName = False
     chart.dataLabels.showSerName = False
-    chart.series[0].graphicalProperties.solidFill = "A2C4C9"
 
-    ws.add_chart(chart, "A25")
+    series = chart.series[0]
+    series.graphicalProperties.solidFill = "A2C4C9"
+    series.title = SeriesLabel(v="Голосов")
 
-    ws["E3"] = "← служебные данные для диаграммы"
-    ws["E3"].font = Font(name="Times New Roman", size=9, italic=True, color="888888")
+    # Leave room so long Russian event names fit on the left of the bars
+    chart.y_axis.scaling.orientation = "maxMin"  # leader at top
+    chart.y_axis.tickLblPos = "nextTo"
+    chart.y_axis.delete = False
+
+    ws.add_chart(chart, "A20")
 
     ws.freeze_panes = "A5"
     ws.sheet_view.showGridLines = False
