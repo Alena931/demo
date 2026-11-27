@@ -3,6 +3,7 @@
 from pathlib import Path
 from openpyxl import Workbook
 from openpyxl.chart import BarChart, Reference
+from openpyxl.chart.data_source import AxDataSource, StrRef
 from openpyxl.chart.label import DataLabelList
 from openpyxl.chart.series import SeriesLabel
 from openpyxl.styles import Font, PatternFill, Alignment, Border, Side
@@ -119,14 +120,12 @@ def main():
     chart.legend = None
 
     data = Reference(ws, min_col=3, min_row=4, max_row=last_main)
-    cats = Reference(ws, min_col=2, min_row=5, max_row=last_main)
     chart.add_data(data, titles_from_data=True)
-    chart.set_categories(cats)
     chart.shape = 4
     chart.width = 20
     chart.height = 14
 
-    # Only the number on the bar; event names stay on the category axis
+    # Only the number on the bar; event names on the category axis (left of bars)
     chart.dataLabels = DataLabelList()
     chart.dataLabels.showVal = True
     chart.dataLabels.showCatName = False
@@ -135,8 +134,9 @@ def main():
     series = chart.series[0]
     series.graphicalProperties.solidFill = "A2C4C9"
     series.title = SeriesLabel(v="Голосов")
+    # Force string categories so Excel shows event names, not empty/numeric axis
+    series.cat = AxDataSource(strRef=StrRef(f"'{ws.title}'!$B$5:$B${last_main}"))
 
-    # Leave room so long Russian event names fit on the left of the bars
     chart.y_axis.scaling.orientation = "maxMin"  # leader at top
     chart.y_axis.tickLblPos = "nextTo"
     chart.y_axis.delete = False
