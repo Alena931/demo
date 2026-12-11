@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Lasmart business card, 90×50 mm trim + 2 mm bleed, landscape. Front and back PDFs."""
+"""Lasmart business card, 50×90 mm trim + 2 mm bleed, portrait. Front and back PDFs."""
 
 from __future__ import annotations
 
@@ -22,11 +22,11 @@ ART = Path("/opt/cursor/artifacts")
 ICONS = ROOT / "icons"
 LOCKUP = ICONS / "lasmart-lockup.png"
 
-# Landscape: 90×50 trim, 94×54 bleed, 7 mm from bleed edge = 5 mm from trim.
-TRIM_W, TRIM_H = 90.0, 50.0
+# Portrait: 50×90 trim, 54×94 bleed, 7 mm from bleed edge = 5 mm from trim.
+TRIM_W, TRIM_H = 50.0, 90.0
 BLEED = 2.0
 SAFE = 5.0
-PAGE_W, PAGE_H = TRIM_W + 2 * BLEED, TRIM_H + 2 * BLEED  # 94×54
+PAGE_W, PAGE_H = TRIM_W + 2 * BLEED, TRIM_H + 2 * BLEED  # 54×94
 
 NAVY = Color(45 / 255, 45 / 255, 110 / 255)
 MAGENTA = Color(132 / 255, 44 / 255, 116 / 255)
@@ -38,13 +38,13 @@ pdfmetrics.registerFont(TTFont("Inter-Bold", "/usr/share/fonts/truetype/macos/In
 pdfmetrics.registerFont(TTFont("Inter-Semi", "/usr/share/fonts/truetype/macos/Inter-SemiBold.ttf"))
 
 PERSON = {
-    "name": "Андреенко Анастасия",
-    "title": "Менеджер по работе с клиентами",
+    "name_lines": ("Андреенко", "Анастасия"),
+    "title_lines": ("Менеджер по работе", "с клиентами"),
     "email": "andreenko@lasmart.ru",
     "phone": "+7 (962) 715-48-79",
     "tg": "@andreenkoanastasiya",
     "web": "lasmart.ru",
-    "slogan": "СТРОИМ АНАЛИТИКУ ДЛЯ УВЕРЕННЫХ РЕШЕНИЙ",
+    "slogan_lines": ("СТРОИМ АНАЛИТИКУ", "ДЛЯ УВЕРЕННЫХ РЕШЕНИЙ"),
     "qr": "https://spaceplanner.ru/",
     "qr_label": "spaceplanner.ru",
 }
@@ -99,7 +99,7 @@ def contact_row(c, icon_name, text, x, baseline_y, icon_s, font, size, color):
     c.drawImage(
         icon_reader(icon_name),
         x,
-        baseline_y - 0.35 * mm,
+        baseline_y - 0.4 * mm,
         width=icon_s,
         height=icon_s,
         mask="auto",
@@ -116,30 +116,40 @@ def draw_front(c: canvas.Canvas) -> None:
     c.rect(0, 0, PAGE_W * mm, PAGE_H * mm, stroke=0, fill=1)
 
     cx = PAGE_W * mm / 2
-    logo_h = draw_logo(c, cx, trim_top=6.0, width=32.0)
+    logo_h = draw_logo(c, cx, trim_top=6.5, width=32.0)
 
-    name_y = 6.0 + logo_h + 3.6
+    name_top = 6.5 + logo_h + 6.0
     c.setFillColor(NAVY)
-    c.setFont("Inter-Bold", 9.2)
-    c.drawCentredString(cx, page_y_from_trim_top(name_y), PERSON["name"])
+    c.setFont("Inter-Bold", 11.0)
+    for i, line in enumerate(PERSON["name_lines"]):
+        c.drawCentredString(cx, page_y_from_trim_top(name_top + i * 5.2), line)
 
     c.setFillColor(MAGENTA)
-    c.setFont("Inter", 6.3)
-    c.drawCentredString(cx, page_y_from_trim_top(name_y + 4.6), PERSON["title"])
+    c.setFont("Inter", 7.0)
+    title_y = name_top + 5.2 * len(PERSON["name_lines"]) + 4.5
+    for i, line in enumerate(PERSON["title_lines"]):
+        c.drawCentredString(cx, page_y_from_trim_top(title_y + i * 3.8), line)
 
-    icon = 2.7 * mm
-    col1 = (BLEED + SAFE + 0.8) * mm
-    col2 = (BLEED + 46.5) * mm
-    y1 = page_y_from_trim_top(name_y + 11.0)
-    y2 = page_y_from_trim_top(name_y + 15.4)
-    contact_row(c, "email", PERSON["email"], col1, y1, icon, "Inter", 6.0, MAGENTA)
-    contact_row(c, "phone", PERSON["phone"], col2, y1, icon, "Inter", 6.0, MAGENTA)
-    contact_row(c, "tg", PERSON["tg"], col1, y2, icon, "Inter", 6.0, MAGENTA)
-    contact_row(c, "web", PERSON["web"].upper(), col2, y2, icon, "Inter-Semi", 6.0, MAGENTA)
+    contacts = [
+        ("email", PERSON["email"], "Inter", 6.2),
+        ("phone", PERSON["phone"], "Inter", 6.2),
+        ("tg", PERSON["tg"], "Inter", 6.2),
+        ("web", PERSON["web"].upper(), "Inter-Semi", 6.2),
+    ]
+    icon = 3.1 * mm
+    text_w = max(pdfmetrics.stringWidth(t, f, s) for _, t, f, s in contacts)
+    block_w = icon + 1.6 * mm + text_w
+    col_x = cx - block_w / 2
+    row0 = title_y + 3.8 * len(PERSON["title_lines"]) + 6.5
+    pitch = 6.0
+    for i, (icon_name, text, font, size) in enumerate(contacts):
+        contact_row(c, icon_name, text, col_x, page_y_from_trim_top(row0 + i * pitch), icon, font, size, MAGENTA)
 
     c.setFillColor(MAGENTA)
-    c.setFont("Inter-Semi", 5.1)
-    c.drawCentredString(cx, page_y_from_trim_top(44.4), PERSON["slogan"])
+    c.setFont("Inter-Semi", 5.6)
+    slogan_y = 80.0
+    for i, line in enumerate(PERSON["slogan_lines"]):
+        c.drawCentredString(cx, page_y_from_trim_top(slogan_y + i * 3.4), line)
 
 
 def draw_back(c: canvas.Canvas) -> None:
@@ -147,20 +157,19 @@ def draw_back(c: canvas.Canvas) -> None:
     c.rect(0, 0, PAGE_W * mm, PAGE_H * mm, stroke=0, fill=1)
 
     cx = PAGE_W * mm / 2
-    logo_h = draw_logo(c, cx, trim_top=6.4, width=30.0)
+    draw_logo(c, cx, trim_top=8.0, width=32.0)
 
-    qr_s = 18.5 * mm
+    qr_s = 24.0 * mm
     qx = cx - qr_s / 2
-    # Below the lockup, above the caption and the 5 mm safe.
-    qy = (BLEED + 9.5) * mm
-    pad = 1.2 * mm
+    qy = (BLEED + 22.0) * mm
+    pad = 1.5 * mm
     c.setFillColor(WHITE)
-    c.roundRect(qx - pad, qy - pad, qr_s + 2 * pad, qr_s + 2 * pad, 1.1 * mm, stroke=0, fill=1)
+    c.roundRect(qx - pad, qy - pad, qr_s + 2 * pad, qr_s + 2 * pad, 1.3 * mm, stroke=0, fill=1)
     c.drawImage(qr_reader(PERSON["qr"]), qx, qy, width=qr_s, height=qr_s, mask="auto")
 
     c.setFillColor(WHITE)
-    c.setFont("Inter-Medium", 5.8)
-    c.drawCentredString(cx, (BLEED + 5.8) * mm, PERSON["qr_label"])
+    c.setFont("Inter-Medium", 6.2)
+    c.drawCentredString(cx, (BLEED + 9.0) * mm, PERSON["qr_label"])
 
 
 def set_print_boxes(path: Path) -> None:
